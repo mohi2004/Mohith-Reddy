@@ -599,6 +599,15 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       if (best) {
         att = best;
         Len = cl(best.p.distanceTo(P.clone().setY(P.y + 1.5)), 6, 26);
+      } else {
+        const yaw = camYaw + mxs * 0.85;
+        const openP = new THREE.Vector3(
+          P.x + Math.cos(yaw) * 12,
+          Math.max(P.y + 13, 18),
+          P.z + Math.sin(yaw) * 12
+        );
+        att = { p: openP, m: rope };
+        Len = cl(openP.distanceTo(P.clone().setY(P.y + 1.5)), 9, 20);
       }
     }
 

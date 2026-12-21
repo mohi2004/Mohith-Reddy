@@ -143,18 +143,27 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
 
     const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
     const isMob = isTouch || window.innerWidth < 820;
-    const lenis = new Lenis({
-      duration: isMob ? 1.0 : 1.8,
-      wheelMultiplier: 0.55,
-      touchMultiplier: 1.25,
-      syncTouch: false,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    });
-    lenisRef.current = lenis;
-    lenis.on('scroll', ScrollTrigger.update);
-    const rafFn = (t: number) => lenis.raf(t * 1000);
-    gsap.ticker.add(rafFn);
-    gsap.ticker.lagSmoothing(0);
+    ScrollTrigger.config({ ignoreMobileResize: true });
+
+    let lenis: Lenis | null = null;
+    let rafFn: ((t: number) => void) | null = null;
+    if (!isMob) {
+      lenis = new Lenis({
+        duration: 1.8,
+        wheelMultiplier: 0.55,
+        touchMultiplier: 1.25,
+        syncTouch: false,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      });
+      lenisRef.current = lenis;
+      lenis.on('scroll', ScrollTrigger.update);
+      rafFn = (t: number) => lenis!.raf(t * 1000);
+      gsap.ticker.add(rafFn);
+      gsap.ticker.lagSmoothing(0);
+    } else {
+      lenisRef.current = null;
+      window.addEventListener('scroll', ScrollTrigger.update, { passive: true });
+    }
 
     const onAnchorClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest('a[href^="#"]');
@@ -164,12 +173,16 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       const target = document.querySelector(href);
       if (!target) return;
       e.preventDefault();
-      lenis.scrollTo(target as HTMLElement, { duration: 1.6 });
+      if (lenis) {
+        lenis.scrollTo(target as HTMLElement, { duration: 1.6 });
+      } else {
+        target.scrollIntoView({ behavior: 'smooth' });
+      }
     };
     document.addEventListener('click', onAnchorClick);
 
     const ctx = gsap.context(() => {
-      const SU = () => window.innerHeight * (window.innerWidth < 820 ? 0.44 : 0.8);
+      const SU = () => window.innerHeight * (window.innerWidth < 820 ? 0.36 : 0.8);
       const chapter = (
         sel: string,
         build: (tl: gsap.core.Timeline) => void,
@@ -384,8 +397,8 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
             delay: 0.12,
             ease: 'power2.inOut',
             onComplete: () => {
-              lenis.stop();
-              setTimeout(() => lenis.start(), 610);
+              lenis?.stop();
+              setTimeout(() => lenis?.start(), 610);
             },
           },
         });
@@ -398,8 +411,9 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       ctx.revert();
       ScrollTrigger.getAll().forEach((st) => st.kill());
       document.removeEventListener('click', onAnchorClick);
-      gsap.ticker.remove(rafFn);
-      lenis.destroy();
+      if (rafFn) gsap.ticker.remove(rafFn);
+      if (lenis) lenis.destroy();
+      else window.removeEventListener('scroll', ScrollTrigger.update);
       lenisRef.current = null;
     };
   }, []);
