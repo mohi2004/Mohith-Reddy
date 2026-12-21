@@ -45,10 +45,22 @@
   outline: none;
 }
 
+.game-root *,
+.game-root *::before,
+.game-root *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .game-root a,
-.game-root button {
+.game-root button,
+.game-root #gl-game,
+.game-root .m-joy,
+.game-root .m-btn {
   font: inherit;
   color: inherit;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .game-root :focus-visible {
@@ -257,6 +269,12 @@
 @media (hover: none) and (pointer: coarse) {
   .game-root .hud {
     display: none;
+  }
+  .game-root #cap {
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 148px);
+    width: min(520px, 90vw);
+    font-size: 13px;
+    padding: 10px 14px;
   }
   .game-root .m-controls {
     position: absolute;

@@ -150,7 +150,7 @@ export const ROOFTOPS: RooftopDef[] = [
 ];
 
 export const GAME_BEATS: [number, string][] = [
-  [-1, 'Hyderabad. Rain on the rooftops. Below, a hundred million pixels wait to be claimed.'],
+  [-1, 'Rain on the rooftops. Below, a hundred million pixels wait to be claimed.'],
   [4, 'A gap ahead. Hold F, or click, near a glowing hook to swing. Let go to fly.'],
   [26, 'A case file glows on this roof. Stand close and press E.'],
   [30, 'A rift in the skyline. Step through and the world changes axis.'],

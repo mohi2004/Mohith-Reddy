@@ -79,6 +79,17 @@ body::-webkit-scrollbar {
 .portfolio-root *::before,
 .portfolio-root *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.portfolio-root button,
+.portfolio-root a,
+.portfolio-root .btn,
+.portfolio-root .act-row,
+.portfolio-root .pin {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .portfolio-root a {
