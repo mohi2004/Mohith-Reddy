@@ -419,10 +419,11 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       const bg = isDark ? '#0a0a0b' : '#e9eaeb';
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
+      if (rootRef.current) rootRef.current.style.backgroundColor = bg;
       const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
       if (meta) meta.content = bg;
     };
-    applyEdgeBg(false);
+    applyEdgeBg(true);
     const io = new IntersectionObserver(
       (es) => {
         es.forEach((e) => {
@@ -440,7 +441,10 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       if (el) io.observe(el);
     });
 
-    const resetIdleTimer = () => {
+    const resetIdleTimer = (ev?: Event) => {
+      if (ev?.type === 'pointerdown' && (ev.target as HTMLElement | null)?.closest?.('.nav')) {
+        return;
+      }
       const y = window.scrollY;
       const past = y > window.innerHeight * 0.85;
       setPastHero(past);
@@ -466,18 +470,19 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       resetIdleTimer();
     };
 
+    const onResizeTimer = () => resetIdleTimer();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('wheel', resetIdleTimer, { passive: true });
+    window.addEventListener('wheel', onResizeTimer, { passive: true });
     window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
-    window.addEventListener('keydown', resetIdleTimer);
+    window.addEventListener('keydown', onResizeTimer);
     onScroll();
     return () => {
       io.disconnect();
       window.clearTimeout(idleTimerRef.current);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('wheel', resetIdleTimer);
+      window.removeEventListener('wheel', onResizeTimer);
       window.removeEventListener('pointerdown', resetIdleTimer);
-      window.removeEventListener('keydown', resetIdleTimer);
+      window.removeEventListener('keydown', onResizeTimer);
     };
   }, [drawerOpen]);
 

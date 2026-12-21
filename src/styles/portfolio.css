@@ -66,13 +66,11 @@ body::-webkit-scrollbar {
   --d3: 377ms;
   --d4: 610ms;
   --d5: 987ms;
-  background: var(--paper);
+  background: var(--ink);
   color: var(--ink);
   font: 400 var(--t0) / 1.55 var(--sans);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .portfolio-root *,

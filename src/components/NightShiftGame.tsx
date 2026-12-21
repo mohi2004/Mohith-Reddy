@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { CASE_FILES, GAME_BEATS, ROOFTOPS, type CaseFile } from '../data/portfolio';
+import { SPIDER_PATH, SPIDER_VIEWBOX } from './SpiderMark';
 import '../styles/game.css';
 
 interface NightShiftGameProps {
@@ -359,13 +361,34 @@ export const NightShiftGame: React.FC<NightShiftGameProps> = ({ onReadPortfolio 
       return { m, o, y: o.top + 1.9 };
     });
 
-    // Hero
+    // Hero (Spider-Man Noir)
     const hero = (() => {
       const g = new THREE.Group();
       const b = new THREE.Group();
-      const M = new THREE.MeshToonMaterial({ color: 0x3a4a72, emissive: 0x0e1630, gradientMap: GM });
-      const A = new THREE.MeshBasicMaterial({ color: 0xe63946 });
-      const W = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const webCv = document.createElement('canvas');
+      webCv.width = webCv.height = 128;
+      const wctx = webCv.getContext('2d')!;
+      wctx.fillStyle = '#181920';
+      wctx.fillRect(0, 0, 128, 128);
+      wctx.strokeStyle = 'rgba(220,224,235,0.22)';
+      wctx.lineWidth = 2;
+      for (let i = 0; i < 128; i += 16) {
+        wctx.beginPath();
+        wctx.moveTo(i, 0);
+        wctx.lineTo(i, 128);
+        wctx.stroke();
+        wctx.beginPath();
+        wctx.moveTo(0, i);
+        wctx.bezierCurveTo(32, i + 4, 96, i + 4, 128, i);
+        wctx.stroke();
+      }
+      const webTex = new THREE.CanvasTexture(webCv);
+      webTex.wrapS = webTex.wrapT = THREE.RepeatWrapping;
+      webTex.repeat.set(2, 2);
+      const M = new THREE.MeshToonMaterial({ color: 0xffffff, map: webTex, emissive: 0x050508, gradientMap: GM });
+      const C = new THREE.MeshToonMaterial({ color: 0x22242c, emissive: 0x08080b, gradientMap: GM });
+      const A = new THREE.MeshBasicMaterial({ color: 0xdb3026 });
+      const W = new THREE.MeshBasicMaterial({ color: 0xf4f4f6 });
       g.add(b);
       const ad = (ge: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
         const e = new THREE.Mesh(ge, m);
@@ -373,14 +396,59 @@ export const NightShiftGame: React.FC<NightShiftGameProps> = ({ onReadPortfolio 
         b.add(e);
         return e;
       };
-      ad(new THREE.BoxGeometry(0.7, 0.95, 0.38), M, 0, 1.35, 0);
-      ad(new THREE.SphereGeometry(0.27, 12, 10), M, 0, 2, 0);
-      ad(new THREE.ConeGeometry(0.1, 0.32, 4), M, -0.14, 2.3, 0);
-      ad(new THREE.ConeGeometry(0.1, 0.32, 4), M, 0.14, 2.3, 0);
-      ad(new THREE.BoxGeometry(0.1, 0.045, 0.04), W, 0.09, 2.03, 0.26);
-      ad(new THREE.BoxGeometry(0.1, 0.045, 0.04), W, -0.09, 2.03, 0.26);
-      const sc = ad(new THREE.BoxGeometry(0.5, 0.12, 1.1), A, 0, 1.8, -0.7);
-      ad(new THREE.BoxGeometry(0.74, 0.12, 0.42), W, 0, 0.95, 0);
+      // Torso + Trench Coat + SVG Spider Logo
+      ad(new THREE.BoxGeometry(0.72, 0.96, 0.4), M, 0, 1.35, 0);
+      ad(new THREE.BoxGeometry(0.78, 0.56, 0.44), C, 0, 1.15, -0.02);
+
+      const makeSpiderLogo = (h: number) => {
+        const grp = new THREE.Group();
+        const loader = new SVGLoader();
+        const svgData = loader.parse(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SPIDER_VIEWBOX.w} ${SPIDER_VIEWBOX.h}"><path d="${SPIDER_PATH}" /></svg>`
+        );
+        const inner = new THREE.Group();
+        const s = h / SPIDER_VIEWBOX.h;
+        svgData.paths.forEach((path) => {
+          SVGLoader.createShapes(path).forEach((shape) => {
+            inner.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), A));
+          });
+        });
+        inner.scale.set(s, -s, s);
+        inner.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(inner);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        inner.position.sub(center);
+        grp.add(inner);
+        return grp;
+      };
+
+      const frontLogo = makeSpiderLogo(0.46);
+      frontLogo.position.set(0, 1.46, 0.215);
+      b.add(frontLogo);
+
+      // Masked Head + White Noir Goggles
+      ad(new THREE.SphereGeometry(0.26, 14, 12), M, 0, 1.98, 0);
+      const gL = ad(new THREE.BoxGeometry(0.11, 0.065, 0.05), W, -0.095, 2.0, 0.24);
+      gL.rotation.z = -0.18;
+      const gR = ad(new THREE.BoxGeometry(0.11, 0.065, 0.05), W, 0.095, 2.0, 0.24);
+      gR.rotation.z = 0.18;
+      // Fedora Hat + Crimson Band
+      ad(new THREE.CylinderGeometry(0.46, 0.46, 0.035, 18), C, 0, 2.18, 0);
+      ad(new THREE.CylinderGeometry(0.24, 0.28, 0.23, 16), C, 0, 2.31, 0);
+      ad(new THREE.CylinderGeometry(0.285, 0.285, 0.045, 16), A, 0, 2.21, 0);
+      // Hanging Trench Coat Tail (pivots from upper back) + Back SVG Spider Logo
+      const sc = new THREE.Group();
+      sc.position.set(0, 1.68, -0.22);
+      b.add(sc);
+      const coatMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.88, 0.06), C);
+      coatMesh.position.set(0, -0.44, -0.01);
+      sc.add(coatMesh);
+      const backLogo = makeSpiderLogo(0.54);
+      backLogo.position.set(0, -0.32, -0.05);
+      backLogo.rotation.y = Math.PI;
+      sc.add(backLogo);
+      ad(new THREE.BoxGeometry(0.78, 0.1, 0.45), A, 0, 0.94, 0);
       const lm = (x: number, y: number, L: number, w: number) => {
         const p = new THREE.Group();
         p.position.set(x, y, 0);
@@ -870,8 +938,14 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       }
       h.b.position.y = gnd ? Math.abs(Math.sin(ph)) * 0.07 * k : 0;
       h.b.rotation.x = gnd ? k * 0.18 : 0;
-      h.sc.rotation.x = -cl(V.y * 0.04, -0.6, 0.6) - k * 0.25;
-      h.sc.rotation.z = Math.sin(T * 9) * 0.1 * k;
+      const targetCoatPitch =
+        0.08 +
+        k * 0.55 +
+        (att ? 0.35 : 0) +
+        cl(-V.y * 0.035, -0.15, 0.48) +
+        Math.sin(T * (4 + k * 7)) * (0.03 + 0.07 * k);
+      h.sc.rotation.x += (targetCoatPitch - h.sc.rotation.x) * Math.min(1, dt * 10);
+      h.sc.rotation.z += (Math.sin(T * 7) * 0.08 * k - h.sc.rotation.z) * Math.min(1, dt * 10);
       if (att) {
         const a = P.clone().setY(P.y + 1.8);
         const d = att.p.clone().sub(a);

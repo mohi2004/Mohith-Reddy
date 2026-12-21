@@ -312,10 +312,10 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
         if (dist < 233 * SC) {
           const a = Math.atan2(dy, dx);
           sp.wp = {
-            x: Math.max(55, Math.min(W - 55, sp.x + Math.cos(a) * 233)),
-            y: Math.max(144, Math.min(H - 55, sp.y + Math.sin(a) * 233)),
+            x: Math.max(55, Math.min(W - 55, sp.x + Math.cos(a) * 280)),
+            y: Math.max(144, Math.min(H - 55, sp.y + Math.sin(a) * 280)),
           };
-          speed = 377 * SC;
+          speed = 480 * SC;
           sp.wait = 0;
         } else if (!sp.wp && sp.wait <= 0) {
           sp.wp = { x: 89 + Math.random() * (W - 178), y: 144 + Math.random() * (H - 233) };
@@ -345,7 +345,10 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
       }
 
       const spd = Math.hypot(sp.vx, sp.vy);
-      if (!sp.free && spd > 20) sp.th += wrap(Math.atan2(sp.vy, sp.vx) - sp.th) * Math.min(1, dt * 6);
+      if (!sp.free && spd > 20) {
+        const turnRate = spd > 180 * SC ? 14 : 6;
+        sp.th += wrap(Math.atan2(sp.vy, sp.vx) - sp.th) * Math.min(1, dt * turnRate);
+      }
       const f = { x: Math.cos(sp.th), y: Math.sin(sp.th) };
       const bob = Math.sin(now / 260) * 1.5;
       const hz = 12 * SC;
@@ -365,16 +368,22 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
           L.z = (22 + Math.sin(now / 250 + k) * 7) * SC;
           L.t = 1;
         } else {
-          if (L.t >= 1 && !stepping[1 - L.g] && Math.hypot(L.F.x - rx, L.F.y - ry) > 30 * SC) {
+          const footDist = Math.hypot(L.F.x - rx, L.F.y - ry);
+          if (footDist > 68 * SC) {
+            L.F.x = rx;
+            L.F.y = ry;
+            L.t = 1;
+          } else if (L.t >= 1 && !stepping[1 - L.g] && footDist > 26 * SC) {
             const n = spd || 1;
-            const m = Math.min(1, spd / 60) * 20 * SC;
+            const m = Math.min(1, spd / 240) * 28 * SC;
             L.A = { x: L.F.x, y: L.F.y };
             L.B = { x: rx + (sp.vx / n) * m, y: ry + (sp.vy / n) * m };
             L.t = 0;
             stepping[L.g] = 1;
           }
           if (L.t < 1) {
-            L.t = Math.min(1, L.t + dt / 0.17);
+            const stepDur = spd > 180 * SC ? 0.08 : 0.17;
+            L.t = Math.min(1, L.t + dt / stepDur);
             const e = ease(L.t);
             L.F.x = L.A!.x + (L.B!.x - L.A!.x) * e;
             L.F.y = L.A!.y + (L.B!.y - L.A!.y) * e;
