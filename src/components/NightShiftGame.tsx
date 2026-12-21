@@ -18,6 +18,14 @@ export const NightShiftGame: React.FC<NightShiftGameProps> = ({ onReadPortfolio 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const joyKnobRef = useRef<HTMLDivElement | null>(null);
+  const touchCtrlRef = useRef<{
+    jump: () => void;
+    swingStart: () => void;
+    swingEnd: () => void;
+    inspect: () => void;
+    setMove: (dx: number, dy: number) => void;
+  } | null>(null);
 
   const [chapterText, setChapterText] = useState(ROOFTOPS[0].chapterName);
   const [caption, setCaption] = useState('');
@@ -610,16 +618,48 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 0 && act()) {
+      if (e.pointerType === 'mouse' && e.button === 0 && act()) {
         cv.focus();
         grap();
       }
     };
-    const onPointerUp = () => {
-      if (att) att = null;
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && att) att = null;
     };
     const onPointerMove = (e: PointerEvent) => {
       mxs = e.clientX / window.innerWidth - 0.5;
+    };
+
+    touchCtrlRef.current = {
+      setMove: (dx: number, dy: number) => {
+        K['w'] = dy < -0.25;
+        K['s'] = dy > 0.25;
+        K['a'] = dx < -0.25;
+        K['d'] = dx > 0.25;
+      },
+      swingStart: () => {
+        if (act()) grap();
+      },
+      swingEnd: () => {
+        if (att) att = null;
+      },
+      jump: () => {
+        if (!act()) return;
+        jb = 0.12;
+        if (att) {
+          att = null;
+          V.y += 4;
+        }
+      },
+      inspect: () => {
+        if (!act()) return;
+        const m = MK.find(
+          (mk) =>
+            Math.hypot(mk.o.x + mk.o.w / 2 - 3.2 - P.x, mk.o.z - P.z) < 3.6 &&
+            Math.abs(mk.y - P.y - 1) < 3.5
+        );
+        if (m) setActiveCase(CASE_FILES[m.o.id]);
+      },
     };
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onHeroPointerDown = (e: PointerEvent) => {
@@ -1002,6 +1042,96 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
         </div>
         <div className="hud">
           W A S D move · Space jump · Shift sprint · Hold F or click to grapple · E interact · Q detective vision · Esc close
+        </div>
+
+        <div className="m-controls" hidden={!!activeCase}>
+          <div
+            className="m-joy"
+            aria-label="Movement joystick"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const r = e.currentTarget.getBoundingClientRect();
+              const maxR = 36;
+              let dx = e.clientX - (r.left + r.width / 2);
+              let dy = e.clientY - (r.top + r.height / 2);
+              const d = Math.hypot(dx, dy);
+              if (d > maxR) {
+                dx = (dx / d) * maxR;
+                dy = (dy / d) * maxR;
+              }
+              if (joyKnobRef.current) joyKnobRef.current.style.transform = `translate(${dx}px, ${dy}px)`;
+              touchCtrlRef.current?.setMove(dx / maxR, dy / maxR);
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              const maxR = 36;
+              let dx = e.clientX - (r.left + r.width / 2);
+              let dy = e.clientY - (r.top + r.height / 2);
+              const d = Math.hypot(dx, dy);
+              if (d > maxR) {
+                dx = (dx / d) * maxR;
+                dy = (dy / d) * maxR;
+              }
+              if (joyKnobRef.current) joyKnobRef.current.style.transform = `translate(${dx}px, ${dy}px)`;
+              touchCtrlRef.current?.setMove(dx / maxR, dy / maxR);
+            }}
+            onPointerUp={() => {
+              if (joyKnobRef.current) joyKnobRef.current.style.transform = 'translate(0px, 0px)';
+              touchCtrlRef.current?.setMove(0, 0);
+            }}
+            onPointerCancel={() => {
+              if (joyKnobRef.current) joyKnobRef.current.style.transform = 'translate(0px, 0px)';
+              touchCtrlRef.current?.setMove(0, 0);
+            }}
+          >
+            <div ref={joyKnobRef} className="m-knob" />
+          </div>
+
+          <div className="m-acts">
+            <button
+              type="button"
+              className={`m-btn inspect${hintOn ? ' on' : ''}`}
+              onClick={() => touchCtrlRef.current?.inspect()}
+            >
+              Inspect
+            </button>
+            <button
+              type="button"
+              className="m-btn"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                touchCtrlRef.current?.jump();
+              }}
+            >
+              Jump
+            </button>
+            <button
+              type="button"
+              className="m-btn swing"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                touchCtrlRef.current?.swingStart();
+              }}
+              onPointerUp={() => touchCtrlRef.current?.swingEnd()}
+              onPointerCancel={() => touchCtrlRef.current?.swingEnd()}
+            >
+              Swing
+            </button>
+          </div>
+        </div>
+
+        <div className="m-rotate" role="alert">
+          <div className="m-rot-box">
+            <span className="m-rot-ic" aria-hidden="true">
+              ⟳
+            </span>
+            <h2>Rotate to landscape</h2>
+            <p>Turn your phone sideways to swing and explore Night Shift 3D.</p>
+            <button type="button" className="g-btn" onClick={onReadPortfolio}>
+              Read portfolio instead
+            </button>
+          </div>
         </div>
 
         <div id="nogl" hidden={!webglError}>

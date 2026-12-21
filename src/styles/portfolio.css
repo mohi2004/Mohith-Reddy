@@ -1244,6 +1244,35 @@ html.lenis-stopped {
   justify-content: center;
 }
 
+@media (max-width: 760px) {
+  .portfolio-root #about {
+    justify-content: flex-start;
+    padding-top: clamp(72px, 11svh, 108px);
+  }
+}
+
+@media (max-width: 480px) {
+  .portfolio-root .mk {
+    height: 44px;
+  }
+  .portfolio-root .corner-brand {
+    gap: 10px;
+    font-size: 1.25rem;
+  }
+  .portfolio-root .hire-btn {
+    font-size: 1.02rem;
+  }
+  .portfolio-root .slide h3 {
+    font-size: clamp(2.1rem, 10vw, 3rem);
+  }
+  .portfolio-root .contact h2 {
+    font-size: clamp(2.25rem, 10.5vw, 3.2rem);
+  }
+  .portfolio-root .act-v {
+    font-size: 0.92rem;
+  }
+}
+
 .portfolio-root #work h2.t,
 .portfolio-root #skills h2.t {
   font-size: var(--t3);
@@ -1475,6 +1504,17 @@ html.lenis-stopped {
 }
 
 @media (max-width: 960px) {
+  .portfolio-root .slides-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      rgba(10, 10, 11, 0.72) 0%,
+      rgba(10, 10, 11, 0.32) 55%,
+      rgba(10, 10, 11, 0.52) 100%
+    );
+  }
   .portfolio-root .slide {
     align-content: end;
     padding-bottom: clamp(var(--f5), 10svh, var(--f7));

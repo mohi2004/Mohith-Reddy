@@ -432,11 +432,14 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
         em.rotation.y += dt * 0.4 + scrollVel * 0.0045;
 
         const aboutEl = document.getElementById('about');
+        const leadEl = document.querySelector<HTMLElement>('#about .lead');
         const workEl = document.getElementById('work');
         const slidesEl = document.getElementById('slides');
         const processEl = document.getElementById('process');
         const skillsEl = document.getElementById('skills');
+        const skhEl = document.querySelector<HTMLElement>('#sk .sk-h');
         const contactEl = document.getElementById('contact');
+        const contactH2 = document.querySelector<HTMLElement>('#contact h2');
         const skEl = document.getElementById('sk');
         const sktEl = document.getElementById('skt');
         const skfEl = document.querySelector<HTMLElement>('#sk .sk-f');
@@ -455,9 +458,10 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
           }
         }
 
-        const aboutX = W < 700 ? W * 0.14 : W * 0.18;
-        let aboutY = 0;
-        const aboutS = W < 700 ? H * 0.34 : Math.min(W * 0.38, H * 0.68);
+        const isMob = W < 760;
+        const aboutX = isMob ? 0 : W * 0.18;
+        let aboutY = isMob ? -H * 0.1 : 0;
+        const aboutS = isMob ? Math.min(230, H * 0.26) : Math.min(W * 0.38, H * 0.68);
         let wAbout = 0;
         let wWork = 0;
         let wSlides = 0;
@@ -473,7 +477,16 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
           const rawA = Math.min(enterAbout, exitAbout);
           wAbout = rawA * rawA * (3 - 2 * rawA);
           const rawAboutY = H / 2 - (ar.top + ar.height * 0.5);
-          aboutY = exitAbout < 1 ? rawAboutY : Math.max(-H * 0.12, rawAboutY);
+          if (isMob && leadEl) {
+            const lr = leadEl.getBoundingClientRect();
+            aboutY = H / 2 - (lr.bottom + aboutS * 0.92);
+          } else {
+            aboutY = isMob
+              ? H / 2 - (ar.top + H * 0.58)
+              : exitAbout < 1
+                ? rawAboutY
+                : Math.max(-H * 0.12, rawAboutY);
+          }
           beforeAboutExit = ar.bottom > H * 0.65;
 
           const enterWork = Math.max(0, Math.min(1, (H * 0.65 - ar.bottom) / (H * 0.55)));
@@ -511,6 +524,12 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
                 }
               }
             }
+            if (wSlides === 0 && isMob) {
+              const rawS = Math.min(enterSlides, exitSlides);
+              wSlides = rawS * rawS * (3 - 2 * rawS);
+              railPos.x = W / 2 - 52;
+              railPos.y = H * 0.28;
+            }
           }
 
           let enterSkills = 0;
@@ -522,7 +541,7 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
             enterSkills = Math.max(0, Math.min(1, (H * 0.65 - pr.bottom) / (H * 0.55)));
           }
 
-          if (skillsEl && skEl && sktEl && skfEl) {
+          if (!isMob && skillsEl && skEl && sktEl && skfEl) {
             const sktr = sktEl.getBoundingClientRect();
             const skfr = skfEl.getBoundingClientRect();
             if (sktr.height > 0 && skfr.top > sktr.bottom + 80) {
@@ -531,17 +550,27 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
               const rawSk = Math.min(enterSkills, exitSkills);
               wSkills = rawSk * rawSk * (3 - 2 * rawSk);
             }
+          } else if (isMob && skillsEl && skhEl && sktEl) {
+            const skr = skillsEl.getBoundingClientRect();
+            const exitSkills = Math.max(0, Math.min(1, skr.bottom / (H * 0.5)));
+            const rawSk = Math.min(enterSkills, exitSkills);
+            wSkills = rawSk * rawSk * (3 - 2 * rawSk);
           }
         }
 
-        const contactX = W < 700 ? W * 0.16 : W * 0.2;
+        const contactX = isMob ? W / 2 - (W < 420 ? 68 : 88) : W * 0.17;
         let contactY = 0;
-        const contactS = W < 700 ? H * 0.24 : Math.min(W * 0.28, H * 0.48);
+        const contactS = isMob ? (W < 420 ? 78 : 104) : Math.min(W * 0.28, H * 0.48);
         if (contactEl) {
           const cr = contactEl.getBoundingClientRect();
           const enterContact = Math.max(0, Math.min(1, (H - cr.top) / (H * 0.65)));
           wContact = enterContact * enterContact * (3 - 2 * enterContact);
-          contactY = Math.max(-H * 0.12, Math.min(H * 0.18, H / 2 - (cr.top + cr.height * 0.5)));
+          if (isMob && contactH2) {
+            const h2r = contactH2.getBoundingClientRect();
+            contactY = H / 2 - (h2r.top + h2r.height * 0.5);
+          } else if (!isMob) {
+            contactY = Math.max(-H * 0.12, Math.min(H * 0.18, H / 2 - (cr.top + cr.height * 0.5)));
+          }
         }
 
         const totalW = wAbout + wWork + wSlides + wProcess + wSkills + wContact;
@@ -557,16 +586,16 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
 
         let workX = heroDock.x;
         let workY = 0;
-        const workS = Math.max(92, heroDock.s * 1.35);
+        const workS = isMob ? 58 : Math.max(92, heroDock.s * 1.35);
         if (ctaEl) {
           const cr = ctaEl.getBoundingClientRect();
           if (cr.height > 0) {
-            workX = Math.min(W / 2 - workS * 0.6, cr.right + 68 - W / 2);
+            workX = Math.min(W / 2 - workS * 0.6, cr.right + (isMob ? 40 : 68) - W / 2);
             workY = H / 2 - (cr.top + cr.height / 2);
           }
         }
 
-        const slidesS = 64;
+        const slidesS = isMob ? 54 : 64;
 
         const processS = W < 700 ? 64 : Math.min(110, H * 0.14);
         const processX = W / 2 - Math.max(56, W * 0.08) - processS * 0.5;
@@ -580,8 +609,15 @@ export const SpiderOverlay: React.FC<SpiderOverlayProps> = ({ playIntro }) => {
 
         let skillsX = heroDock.x;
         let skillsY = 0;
-        let skillsS = 220;
-        if (sktEl && skfEl) {
+        let skillsS = isMob ? 68 : 220;
+        if (isMob && skhEl && sktEl) {
+          const skhr = skhEl.getBoundingClientRect();
+          const sktr = sktEl.getBoundingClientRect();
+          if (sktr.height > 0) {
+            skillsX = W / 2 - 74;
+            skillsY = H / 2 - (skhr.top + sktr.bottom) * 0.5;
+          }
+        } else if (!isMob && sktEl && skfEl) {
           const sktr = sktEl.getBoundingClientRect();
           const skfr = skfEl.getBoundingClientRect();
           if (sktr.height > 0 && skfr.top > sktr.bottom + 80) {

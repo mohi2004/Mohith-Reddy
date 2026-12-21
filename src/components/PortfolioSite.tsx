@@ -141,10 +141,11 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
 
     window.scrollTo(0, 0);
 
+    const isMob = window.innerWidth < 820;
     const lenis = new Lenis({
-      duration: 1.8,
+      duration: isMob ? 1.05 : 1.8,
       wheelMultiplier: 0.55,
-      touchMultiplier: 0.85,
+      touchMultiplier: 1.45,
       syncTouch: true,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     });
@@ -167,7 +168,7 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
     document.addEventListener('click', onAnchorClick);
 
     const ctx = gsap.context(() => {
-      const SU = () => window.innerHeight * 0.8;
+      const SU = () => window.innerHeight * (window.innerWidth < 820 ? 0.44 : 0.8);
       const chapter = (
         sel: string,
         build: (tl: gsap.core.Timeline) => void,

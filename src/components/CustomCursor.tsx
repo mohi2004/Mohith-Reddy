@@ -76,7 +76,7 @@ export const CustomCursor: React.FC<CustomCursorProps> = ({ lensRef, progressRef
 
       const slidesEl = document.getElementById('slides');
       let inSlides = false;
-      if (slidesEl && seen) {
+      if (slidesEl && seen && window.innerWidth >= 760) {
         const sr = slidesEl.getBoundingClientRect();
         inSlides = ty >= sr.top && ty <= sr.bottom && sr.top < window.innerHeight && sr.bottom > 0;
       }
