@@ -141,12 +141,13 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
 
     window.scrollTo(0, 0);
 
-    const isMob = window.innerWidth < 820;
+    const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    const isMob = isTouch || window.innerWidth < 820;
     const lenis = new Lenis({
-      duration: isMob ? 1.05 : 1.8,
+      duration: isMob ? 1.0 : 1.8,
       wheelMultiplier: 0.55,
-      touchMultiplier: 1.45,
-      syncTouch: true,
+      touchMultiplier: 1.25,
+      syncTouch: false,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     });
     lenisRef.current = lenis;
@@ -363,30 +364,32 @@ export const PortfolioSite: React.FC<PortfolioSiteProps> = ({ onPlayGame }) => {
       };
       ScrollTrigger.addEventListener('refresh', calc);
       calc();
-      ScrollTrigger.create({
-        snap: {
-          snapTo: (v) => {
-            const M = ScrollTrigger.maxScroll(window);
-            const y = v * M;
-            let best = y;
-            let d = window.innerHeight * 0.382;
-            pts.forEach((p) => {
-              if (Math.abs(p - y) < d) {
-                d = Math.abs(p - y);
-                best = p;
-              }
-            });
-            return best / M;
+      if (!isMob) {
+        ScrollTrigger.create({
+          snap: {
+            snapTo: (v) => {
+              const M = ScrollTrigger.maxScroll(window);
+              const y = v * M;
+              let best = y;
+              let d = window.innerHeight * 0.382;
+              pts.forEach((p) => {
+                if (Math.abs(p - y) < d) {
+                  d = Math.abs(p - y);
+                  best = p;
+                }
+              });
+              return best / M;
+            },
+            duration: { min: 0.377, max: 0.987 },
+            delay: 0.12,
+            ease: 'power2.inOut',
+            onComplete: () => {
+              lenis.stop();
+              setTimeout(() => lenis.start(), 610);
+            },
           },
-          duration: { min: 0.377, max: 0.987 },
-          delay: 0.12,
-          ease: 'power2.inOut',
-          onComplete: () => {
-            lenis.stop();
-            setTimeout(() => lenis.start(), 610);
-          },
-        },
-      });
+        });
+      }
 
       document.fonts?.ready.then(() => ScrollTrigger.refresh());
     }, rootRef);

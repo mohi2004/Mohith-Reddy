@@ -31,6 +31,7 @@ export const NightShiftGame: React.FC<NightShiftGameProps> = ({ onReadPortfolio 
   const [caption, setCaption] = useState('');
   const [captionOn, setCaptionOn] = useState(false);
   const [hintOn, setHintOn] = useState(false);
+  const [pointerLocked, setPointerLocked] = useState(false);
   const [detectiveVision, setDetectiveVision] = useState(false);
   const [activeCase, setActiveCase] = useState<CaseFile | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -358,40 +359,6 @@ export const NightShiftGame: React.FC<NightShiftGameProps> = ({ onReadPortfolio 
       return { m, o, y: o.top + 1.9 };
     });
 
-    // Portals
-    const PM = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      uniforms: { T: { value: 0 } },
-      vertexShader:
-        'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'uniform float T;varying vec2 vUv;void main(){vec2 c=vUv-.5;float r=length(c)*2.;float a=atan(c.y,c.x)+r*5.-T*2.;float s=.5+.5*sin(a*3.+r*10.-T*4.);vec3 col=mix(vec3(.1,.8,.9),vec3(.9,.2,.7),s);gl_FragColor=vec4(col*1.2,smoothstep(1.,.75,r)*(.35+.65*s));}',
-    });
-    const PT = [
-      [1, 0, 1],
-      [3, 1, 2],
-      [4, 2, 0],
-    ].map((a) => {
-      const o = ROOFTOPS[a[0]];
-      const x = o.x + o.w / 2 - 2;
-      const z = o.z;
-      const y = o.top + 4;
-      const g = new THREE.Group();
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), PM);
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(3.9, 0.16, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0x9fd4ff })
-      );
-      g.add(p, ring);
-      g.rotation.y = Math.PI / 2;
-      g.position.set(x, y, z);
-      scene.add(g);
-      return { x, z, y, top: o.top, fr: a[1], to: a[2], s: -1 };
-    });
-
     // Hero
     const hero = (() => {
       const g = new THREE.Group();
@@ -525,19 +492,13 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
     let fov = 55;
     let lane = 0;
     let mxs = 0;
+    let camYaw = 0;
+    let camPitch = 0.44;
+    let camDragId: number | null = null;
+    let dragLastX = 0;
+    let dragLastY = 0;
     let bi = 0;
     const RFt = { ph: 0, t: 0, to: 0, a: 0 };
-
-    function shift(m: number) {
-      if (RFt.ph || m === mode) return;
-      if (RM) {
-        mode = m;
-        return;
-      }
-      RFt.ph = 1;
-      RFt.t = 0;
-      RFt.to = m;
-    }
 
     function respawn() {
       const o = ROOFTOPS[cpI];
@@ -589,7 +550,10 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
       if (e.repeat) return;
       if (k === 'q') toggleDQ();
-      else if (k === ' ') {
+      else if (k === 'r') {
+        if (document.pointerLockElement === cv) document.exitPointerLock?.();
+        onReadPortfolio();
+      } else if (k === ' ') {
         jb = 0.12;
         if (att) {
           att = null;
@@ -602,7 +566,10 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
             Math.hypot(mk.o.x + mk.o.w / 2 - 3.2 - P.x, mk.o.z - P.z) < 3.6 &&
             Math.abs(mk.y - P.y - 1) < 3.5
         );
-        if (m) setActiveCase(CASE_FILES[m.o.id]);
+        if (m) {
+          if (document.pointerLockElement === cv) document.exitPointerLock?.();
+          setActiveCase(CASE_FILES[m.o.id]);
+        }
       }
       K[k] = true;
     };
@@ -618,16 +585,52 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button === 0 && act()) {
+      if (!act()) return;
+      if (e.pointerType === 'mouse' && e.button === 0) {
         cv.focus();
+        if (document.pointerLockElement !== cv) {
+          try {
+            const res = cv.requestPointerLock?.() as unknown as Promise<void> | undefined;
+            res?.catch?.(() => {});
+          } catch {
+            // ignore
+          }
+        }
         grap();
+      } else if (e.pointerType !== 'mouse' || e.button === 2 || e.button === 1) {
+        camDragId = e.pointerId;
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        try {
+          cv.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
       }
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (camDragId === e.pointerId) {
+        camDragId = null;
+        return;
+      }
       if (e.pointerType === 'mouse' && att) att = null;
     };
     const onPointerMove = (e: PointerEvent) => {
-      mxs = e.clientX / window.innerWidth - 0.5;
+      if (document.pointerLockElement === cv) {
+        camYaw += e.movementX * 0.0032;
+        camPitch = cl(camPitch + e.movementY * 0.0028, 0.12, 1.05);
+        return;
+      }
+      if (camDragId === e.pointerId) {
+        camYaw += (e.clientX - dragLastX) * 0.0065;
+        camPitch = cl(camPitch + (e.clientY - dragLastY) * 0.005, 0.12, 1.05);
+        dragLastX = e.clientX;
+        dragLastY = e.clientY;
+        return;
+      }
+      if (e.pointerType === 'mouse') {
+        mxs = e.clientX / window.innerWidth - 0.5;
+      }
     };
 
     touchCtrlRef.current = {
@@ -658,7 +661,10 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
             Math.hypot(mk.o.x + mk.o.w / 2 - 3.2 - P.x, mk.o.z - P.z) < 3.6 &&
             Math.abs(mk.y - P.y - 1) < 3.5
         );
-        if (m) setActiveCase(CASE_FILES[m.o.id]);
+        if (m) {
+          if (document.pointerLockElement === cv) document.exitPointerLock?.();
+          setActiveCase(CASE_FILES[m.o.id]);
+        }
       },
     };
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
@@ -666,11 +672,17 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       if (!(e.target as HTMLElement).closest('button,a')) cv.focus();
     };
 
+    const onLockChange = () => {
+      setPointerLocked(document.pointerLockElement === cv);
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('pointerlockchange', onLockChange);
     cv.addEventListener('pointerdown', onPointerDown);
     cv.addEventListener('pointerup', onPointerUp);
+    cv.addEventListener('pointercancel', onPointerUp);
     cv.addEventListener('pointermove', onPointerMove);
     cv.addEventListener('contextmenu', onContextMenu);
     const heroEl = heroRef.current;
@@ -725,15 +737,11 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       const UKey = K.w || K.arrowup;
       const D = K.s || K.arrowdown;
       if (act()) {
-        if (mode === 0) {
-          wx = (UKey ? 1 : 0) - (D ? 1 : 0);
-          wz = (Rt ? 1 : 0) - (Lf ? 1 : 0);
-        } else if (mode === 1) {
-          wx = (Rt ? 1 : 0) - (Lf ? 1 : 0);
-        } else {
-          wx = (Rt ? 1 : 0) - (Lf ? 1 : 0);
-          wz = (D ? 1 : 0) - (UKey ? 1 : 0);
-        }
+        const fwd = (UKey ? 1 : 0) - (D ? 1 : 0);
+        const side = (Rt ? 1 : 0) - (Lf ? 1 : 0);
+        const yaw = camYaw + mxs * 0.85;
+        wx = fwd * Math.cos(yaw) - side * Math.sin(yaw);
+        wz = fwd * Math.sin(yaw) + side * Math.cos(yaw);
       }
       const m = Math.hypot(wx, wz);
       if (m) {
@@ -788,14 +796,6 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
         P.z += (lane - P.z) * Math.min(1, 6 * dt);
       }
       if (P.y < -8) respawn();
-      for (const p of PT) {
-        const s = Math.sign(P.x - p.x);
-        if (Math.abs(P.z - p.z) < 4 && P.y > p.top - 1 && P.y < p.y + 4) {
-          if (p.s < 0 && s >= 0) shift(p.to);
-          else if (p.s > 0 && s <= 0) shift(p.fr);
-        }
-        p.s = s || p.s;
-      }
     }
 
     const cp = new THREE.Vector3();
@@ -807,22 +807,16 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
 
     function camU(dt: number) {
       const sp = Math.hypot(V.x, V.z);
-      if (mode === 0) {
-        tp.set(P.x - 9 - sp * 0.15, P.y + 6 + (att ? 3 : 0), P.z - 7 - mxs * 6);
-        tl.set(P.x + 5, P.y + 1.8, P.z + 0.5);
-        tf = 55 + (att ? 10 : 0) + sp * 0.4;
-        tu.set(0, 1, 0);
-      } else if (mode === 1) {
-        tp.set(P.x + 2 + V.x * 0.15, P.y + 3.5, lane + 18);
-        tl.set(P.x + 3 + V.x * 0.2, P.y + 2.2, lane);
-        tf = 38 + (att ? 8 : 0);
-        tu.set(0, 1, 0);
-      } else {
-        tp.set(P.x + 1, P.y + 24, P.z + 0.01);
-        tl.set(P.x + V.x * 0.1, P.y, P.z + V.z * 0.1);
-        tf = 48;
-        tu.set(0, 0, -1);
-      }
+      const yaw = camYaw + mxs * 0.85;
+      const dist = 11.5 + sp * 0.15 + (att ? 2.5 : 0);
+      tp.set(
+        P.x - Math.cos(yaw) * Math.cos(camPitch) * dist,
+        P.y + 1.8 + Math.sin(camPitch) * dist,
+        P.z - Math.sin(yaw) * Math.cos(camPitch) * dist
+      );
+      tl.set(P.x + Math.cos(yaw) * 4, P.y + 1.8, P.z + Math.sin(yaw) * 4);
+      tf = 55 + (att ? 10 : 0) + sp * 0.4;
+      tu.set(0, 1, 0);
       const a = 1 - Math.exp(-(snap ? 100 : 4.2) * dt);
       const b = 1 - Math.exp(-(snap ? 100 : 6) * dt);
       cp.lerp(tp, a);
@@ -967,7 +961,6 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
 
       anim(dt);
       camU(dt);
-      PM.uniforms.T.value = T;
       U.T.value = T;
       U.rift.value = RFt.a;
       U.dq.value = dqv;
@@ -991,8 +984,10 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('pointerlockchange', onLockChange);
       cv.removeEventListener('pointerdown', onPointerDown);
       cv.removeEventListener('pointerup', onPointerUp);
+      cv.removeEventListener('pointercancel', onPointerUp);
       cv.removeEventListener('pointermove', onPointerMove);
       cv.removeEventListener('contextmenu', onContextMenu);
       heroEl?.removeEventListener('pointerdown', onHeroPointerDown);
@@ -1019,8 +1014,15 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
             {chapterText}
           </div>
           <nav className="g-nav" aria-label="Game controls">
-            <button type="button" className="g-btn" onClick={onReadPortfolio}>
-              Read without playing
+            <button
+              type="button"
+              className="g-btn"
+              onClick={() => {
+                if (document.pointerLockElement === canvasRef.current) document.exitPointerLock?.();
+                onReadPortfolio();
+              }}
+            >
+              Read without playing (R)
             </button>
             <button
               type="button"
@@ -1034,6 +1036,10 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
           </nav>
         </header>
 
+        <div className={`g-lock${pointerLocked ? ' locked' : ''}`} role="status" hidden={!!activeCase}>
+          {pointerLocked ? 'Press Esc to get cursor' : 'Click on game for camera movement'}
+        </div>
+
         <div id="hint" className={hintOn ? 'on' : ''}>
           E · Open case file
         </div>
@@ -1041,7 +1047,7 @@ col=mix(col,vec3(lum)*vec3(.3,.45,.85),dq*.6);col+=rift*vec3(.45,.3,.75)*(.75-r*
           {caption}
         </div>
         <div className="hud">
-          W A S D move · Space jump · Shift sprint · Hold F or click to grapple · E interact · Q detective vision · Esc close
+          W A S D move · Space jump · Shift sprint · F / Click swing · E interact · Q vision · R read portfolio
         </div>
 
         <div className="m-controls" hidden={!!activeCase}>

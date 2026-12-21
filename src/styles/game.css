@@ -261,13 +261,36 @@
   display: none;
 }
 
+.game-root .g-lock {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 13, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(233, 234, 235, 0.88);
+  font: 600 12px / 1 var(--fs, system-ui, sans-serif);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.game-root .g-lock.locked {
+  border-color: rgba(255, 91, 77, 0.45);
+  color: #ffb4ad;
+}
+
 .game-root .m-controls,
 .game-root .m-rotate {
   display: none;
 }
 
 @media (hover: none) and (pointer: coarse) {
-  .game-root .hud {
+  .game-root .hud,
+  .game-root .g-lock {
     display: none;
   }
   .game-root #cap {
